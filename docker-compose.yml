@@ -32,8 +32,6 @@ services:
     image: hermes-agent
     container_name: hermes
     restart: unless-stopped
-    networks: 
-      - hermes_internal
     volumes:
       - /mnt/ai_agent_storage/hermes:/opt/data
     environment:
@@ -65,8 +63,6 @@ services:
     image: hermes-agent
     container_name: hermes-dashboard
     restart: unless-stopped
-    networks:
-      - hermes-internal
     depends_on:
       - gateway
     volumes:
@@ -94,8 +90,3 @@ services:
       
     # Localhost-only. For remote access, tunnel via `ssh -L 9119:localhost:9119`.
     command: ["dashboard", "--host", "0.0.0.0", "--no-open"]
-
-  networks:
-      hermes_internal:
-      driver: bridge
-      internal: true
