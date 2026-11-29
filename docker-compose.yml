@@ -62,6 +62,8 @@ services:
   dashboard:
     image: hermes-agent
     container_name: hermes-dashboard
+    ports:
+      - "9119:9119"
     restart: unless-stopped
     depends_on:
       - gateway
