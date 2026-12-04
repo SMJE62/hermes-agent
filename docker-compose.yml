@@ -41,8 +41,12 @@ services:
       - HERMES_GID=${HERMES_GID:-10000}
       # To expose the OpenAI-compatible API server beyond localhost,
       # uncomment BOTH lines (API_SERVER_KEY is mandatory for auth):
-      - API_SERVER_ENABLED=true # Have to enable and set otherwise the API server will get stuck with 127.0.0.1 and if network is host it will fail.
-      - API_SERVER_HOST=0.0.0.0 # Ok to do 0.0.0.0, Since this is on bridged network only containers in this bridge will be able to talk to API server. 
+      # API server must bind to 0.0.0.0 for cross-container communication.
+      # This container uses a private Docker bridge, so other containers
+      # on this bridge can access the API. Port 8642 is NOT published
+      # to the host or LAN. Do not use host networking for this setup.
+      - API_SERVER_ENABLED=true
+      - API_SERVER_HOST=0.0.0.0
       - API_SERVER_KEY=${API_SERVER_KEY}
       # Microsoft Teams — uncomment and fill in to enable Teams gateway.
       # Register your bot at https://dev.botframework.com/ to get these values.
