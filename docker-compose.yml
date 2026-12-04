@@ -30,9 +30,6 @@ services:
   gateway:
     build: .
     image: hermes-agent
-    networks:
-      - gateway-net          # Gateway-only access
-      - external-net         # Allow outbound Internet traffic
     container_name: hermes
     restart: unless-stopped
     volumes:
@@ -67,8 +64,6 @@ services:
     container_name: hermes-dashboard
     ports:
       - "9119:9119"
-    networks:
-      - dashboard-net        # Isolated from gateway by default
     restart: unless-stopped
     depends_on:
       - gateway
@@ -97,14 +92,3 @@ services:
       
     # Localhost-only. For remote access, tunnel via `ssh -L 9119:localhost:9119`.
     command: ["dashboard", "--host", "0.0.0.0", "--no-open"]
-    
-  networks:
-    gateway-net:
-      driver: bridge
-  
-    dashboard-net:
-      driver: bridge
-  
-    external-net:
-      name: hermes-external
-      driver: bridge
