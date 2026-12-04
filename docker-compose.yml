@@ -34,6 +34,8 @@ services:
     restart: unless-stopped
     volumes:
       - /mnt/ai_agent_storage/hermes:/opt/data
+    networks:
+      - hermes_internal
     environment:
       - HERMES_UID=${HERMES_UID:-10000}
       - HERMES_GID=${HERMES_GID:-10000}
@@ -69,6 +71,8 @@ services:
       - gateway
     volumes:
       - /mnt/ai_agent_storage/hermes:/opt/data
+    networks:
+      - hermes_internal
     environment:
       - HERMES_UID=${HERMES_UID:-10000}
       - HERMES_GID=${HERMES_GID:-10000}
@@ -92,3 +96,7 @@ services:
       
     # Localhost-only. For remote access, tunnel via `ssh -L 9119:localhost:9119`.
     command: ["dashboard", "--host", "0.0.0.0", "--no-open"]
+    
+networks:
+  hermes_internal:
+    driver: bridge
