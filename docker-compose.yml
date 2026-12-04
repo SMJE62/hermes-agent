@@ -102,7 +102,10 @@ services:
       - HERMES_DASHBOARD_BASIC_AUTH_PASSWORD_HASH=${HERMES_DASHBOARD_BASIC_AUTH_PASSWORD_HASH}
       - HERMES_DASHBOARD_BASIC_AUTH_SECRET=${HERMES_DASHBOARD_BASIC_AUTH_SECRET}
       
-    # Localhost-only. For remote access, tunnel via `ssh -L 9119:localhost:9119`.
+
+    # Dashboard listens on all container interfaces.
+    # Port 9119 is published on the Docker host.
+    # Protect remote access with Basic Auth and firewall restrictions.
     command: ["dashboard", "--host", "0.0.0.0", "--no-open"]
     
 networks:
