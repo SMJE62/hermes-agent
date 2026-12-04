@@ -77,6 +77,7 @@ services:
     environment:
       - HERMES_UID=${HERMES_UID:-10000}
       - HERMES_GID=${HERMES_GID:-10000}
+      - GATEWAY_HEALTH_URL=http://gateway:8642/health #Cross Container Dashboard support
       # Dashboard Basic Auth:
       # Generate PASSWORD_HASH inside the Hermes image:
       # docker run --rm --entrypoint python hermes-agent \
