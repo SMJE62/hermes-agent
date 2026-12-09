@@ -24,7 +24,6 @@ services:
       
     networks:
       - hermes_internal
-      - proxy_front
 
     environment:
       HERMES_UID: "1024"
@@ -48,9 +47,9 @@ services:
       http_proxy: "http://egress-proxy:3128"
       https_proxy: "http://egress-proxy:3128"
 
-      # Only local traffic bypasses proxy
-      NO_PROXY: "localhost,127.0.0.1,::1"
-      no_proxy: "localhost,127.0.0.1,::1"
+      # Only local traffic bypasses proxy, and LLM server
+      NO_PROXY: "localhost,127.0.0.1,::1,ollama.rgb-circuits.org"
+      no_proxy: "localhost,127.0.0.1,::1,ollama.rgb-circuits.org"
 
     depends_on:
       - egress-proxy
@@ -67,7 +66,7 @@ services:
     restart: unless-stopped
 
     networks:
-      - proxy_front
+      - hermes_internal
       - egress
 
     volumes:
@@ -84,18 +83,10 @@ services:
 # ============================================================
 
 networks:
-
   hermes_internal:
     driver: bridge
-    internal: true
     driver_opts:
       com.docker.network.bridge.name: br-hermes-int
-
-  proxy_front:
-    driver: bridge
-    internal: true
-    driver_opts:
-      com.docker.network.bridge.name: br-hermes-proxy
 
   egress:
     driver: bridge
