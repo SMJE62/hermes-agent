@@ -73,7 +73,7 @@ services:
       # Host-managed allowlist, mounted read-only
       # mkdir -p squid_config
       # sudo nano squid_config/squid-allowlist.conf
-      - ./squid_config/squid-allowlist.conf:/etc/squid_config/conf.d/allowlist.conf:ro
+      - ./squid_config/squid-allowlist.conf:/etc/squid/conf.d/allowlist.conf:ro
 
     # No published ports. Only Hermes can reach the proxy
     # through the dedicated proxy_front network.
