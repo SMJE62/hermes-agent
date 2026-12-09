@@ -1,76 +1,199 @@
-#
-# docker-compose.yml for Hermes Agent
-#
-# Usage:
-#   HERMES_UID=$(id -u) HERMES_GID=$(id -g) docker compose up -d
-#
-# Set HERMES_UID / HERMES_GID to the host user that owns ~/.hermes so
-# files created inside the container stay readable/writable on the host.
-# The s6-overlay stage2 hook remaps the internal `hermes` user to these
-# values via usermod/groupmod; each supervised service then drops to that
-# user via `s6-setuidgid`.
-#
-# Security notes:
-#   - The dashboard service binds to 127.0.0.1 by default. It stores API
-#     keys; exposing it on LAN without auth is unsafe. If you want remote
-#     access, use an SSH tunnel or put it behind a reverse proxy that
-#     adds authentication — do NOT pass --insecure --host 0.0.0.0.
-#   - If you override entrypoint, keep `/init` as the first command in
-#     the chain (or let docker use the image's default ENTRYPOINT,
-#     which is `["/init", "/opt/hermes/docker/main-wrapper.sh"]`).
-#     `/init` is s6-overlay's PID 1 — it runs the cont-init.d scripts
-#     (chown, profile reconcile, dashboard toggle) and sets up the
-#     supervision tree before any service starts. Bypassing it skips
-#     all of that setup and the gateway will not work correctly.
-#   - The gateway's API server is off unless you uncomment API_SERVER_KEY
-#     and API_SERVER_HOST. See docs/user-guide/api-server.md before doing
-#     this on an internet-facing host.
-#
+
+# ============================================================
+# Hermes Agent - Single Container Deployment
+# Gateway + Agent + New Webapp
+# Legacy Dashboard not required
+# ============================================================
+
 services:
   gateway:
     build: .
     image: hermes-agent
     container_name: hermes
     restart: unless-stopped
-    network_mode: host
+
     volumes:
-      - ~/.hermes:/opt/data
+      # Persistent Hermes configuration, memory, sessions and data
+      - /mnt/ai_agent_storage/hermes:/opt/data
+
+    ports:
+      # Hermes Gateway API
+      # - "8642:8642"
+
+      # Hermes Webapp
+      - "9120:9120"
+
+    networks:
+      - hermes_internal
+      - proxy_front
+
     environment:
-      - HERMES_UID=${HERMES_UID:-10000}
-      - HERMES_GID=${HERMES_GID:-10000}
-      # To expose the OpenAI-compatible API server beyond localhost,
-      # uncomment BOTH lines (API_SERVER_KEY is mandatory for auth):
-      # - API_SERVER_HOST=0.0.0.0
-      # - API_SERVER_KEY=${API_SERVER_KEY}
-      # Microsoft Teams — uncomment and fill in to enable Teams gateway.
-      # Register your bot at https://dev.botframework.com/ to get these values.
-      # - TEAMS_CLIENT_ID=${TEAMS_CLIENT_ID}
-      # - TEAMS_CLIENT_SECRET=${TEAMS_CLIENT_SECRET}
-      # - TEAMS_TENANT_ID=${TEAMS_TENANT_ID}
-      # - TEAMS_ALLOWED_USERS=${TEAMS_ALLOWED_USERS}
-      # - TEAMS_PORT=${TEAMS_PORT:-3978}
-      # Google Chat — uncomment and fill in to enable the Google Chat gateway.
-      # See apps/docs/content/en/user-guide/messaging/google_chat.md for the full setup.
-      # The SA JSON path must point to a file mounted into the container —
-      # add a volume entry above (e.g. ``- ~/.hermes/google-chat-sa.json:/secrets/google-chat-sa.json:ro``)
-      # then set GOOGLE_CHAT_SERVICE_ACCOUNT_JSON to that mount path.
-      # - GOOGLE_CHAT_PROJECT_ID=${GOOGLE_CHAT_PROJECT_ID}
-      # - GOOGLE_CHAT_SUBSCRIPTION_NAME=${GOOGLE_CHAT_SUBSCRIPTION_NAME}
-      # - GOOGLE_CHAT_SERVICE_ACCOUNT_JSON=${GOOGLE_CHAT_SERVICE_ACCOUNT_JSON}
-      # - GOOGLE_CHAT_ALLOWED_USERS=${GOOGLE_CHAT_ALLOWED_USERS}
+      HERMES_UID: "1024"
+      HERMES_GID: "100"
+
+      # Gateway API
+      API_SERVER_ENABLED: "false"
+      # API_SERVER_HOST: "0.0.0.0"
+      # API_SERVER_KEY: ${API_SERVER_KEY}
+
+      # Webapp authentication is configured separately
+      # using: hermes webapp password
+      # Password hash is stored in config.yaml.
+
+      # Do NOT set HERMES_DASHBOARD=1.
+      # We use the new Gateway-served Webapp instead.
+      
+      # Outbound proxy
+      HTTP_PROXY: "http://egress-proxy:3128"
+      HTTPS_PROXY: "http://egress-proxy:3128"
+      http_proxy: "http://egress-proxy:3128"
+      https_proxy: "http://egress-proxy:3128"
+
+      # Only local traffic bypasses proxy
+      NO_PROXY: "localhost,127.0.0.1,::1"
+      no_proxy: "localhost,127.0.0.1,::1"
+
+    depends_on:
+      - egress-proxy
+      
     command: ["gateway", "run"]
 
-  dashboard:
-    image: hermes-agent
-    container_name: hermes-dashboard
+  # ============================================================
+  # Squid Egress Proxy
+  # ============================================================
+
+  egress-proxy:
+    image: ubuntu/squid:6.10-24.04_edge
+    container_name: hermes-egress-proxy
     restart: unless-stopped
-    network_mode: host
-    depends_on:
-      - gateway
+
+    networks:
+      - proxy_front
+      - egress
+
     volumes:
-      - ~/.hermes:/opt/data
-    environment:
-      - HERMES_UID=${HERMES_UID:-10000}
-      - HERMES_GID=${HERMES_GID:-10000}
-    # Localhost-only. For remote access, tunnel via `ssh -L 9119:localhost:9119`.
-    command: ["dashboard", "--host", "127.0.0.1", "--no-open"]
+      # Host-managed allowlist, mounted read-only
+      # mkdir -p squid_config
+      # sudo nano squid_config/squid-allowlist.conf
+      - ./squid_config/squid-allowlist.conf:/etc/squid/conf.d/allowlist.conf:ro
+
+    # No published ports. Only Hermes can reach the proxy
+    # through the dedicated proxy_front network.
+
+# ============================================================
+# NETWORKS
+# ============================================================
+
+networks:
+
+  # Hermes internal communication
+  hermes_internal:
+    driver: bridge
+    internal: true
+
+  # Private connection between Hermes and Squid
+  proxy_front:
+    driver: bridge
+    internal: true
+
+  # Internet-capable network
+  # Only Squid is attached to this network
+  egress:
+    driver: bridge
+
+
+# ============================================================
+# WEBAPP SETUP - RUN ONCE
+# ============================================================
+#
+# Step 1: Enable the Webapp and configure its network binding.
+#
+# docker exec -it hermes hermes webapp \
+#   --host 0.0.0.0 --port 9120 --no-open
+#
+# This:
+#   - Enables webapp.enabled in config.yaml
+#   - Sets webapp.host to 0.0.0.0
+#   - Sets webapp.port to 9120
+#   - Builds the Webapp frontend if required
+#
+# Step 2: Configure Webapp password authentication.
+#
+# docker exec -it hermes hermes webapp password
+#
+# This:
+#   - Prompts for a password
+#   - Saves the password hash in config.yaml
+#   - Enables password-based authentication
+#
+# Step 3: Restart the Gateway to apply configuration.
+#
+# docker exec -it hermes hermes gateway restart
+#
+# ============================================================
+# AFTER SETUP - VERIFICATION
+# ============================================================
+#
+# Check Webapp status:
+#
+# docker exec -it hermes hermes webapp --status
+#
+# Check Gateway and Webapp logs:
+#
+# docker compose logs --tail 100 gateway
+#
+# Test Webapp from Docker host:
+#
+# curl -I http://localhost:9120/
+#
+# Open Webapp in browser:
+#
+# http://YOUR-SERVER-IP:9120
+#
+# ============================================================
+# FUTURE DEPLOYMENTS
+# ============================================================
+#
+# After initial setup, normal deployment is:
+#
+# docker compose up -d
+#
+# If Dockerfile or source code changes:
+#
+# docker compose up -d --build
+#
+# Webapp configuration and password persist in /opt/data.
+#
+# ============================================================
+# SECURITY
+# ============================================================
+#
+# - Keep Webapp password authentication enabled.
+# - Prefer HTTPS through a reverse proxy or VPN.
+# - Do not expose the Webapp publicly without authentication.
+# - Keep /mnt/ai_agent_storage/hermes backed up.
+#
+# ============================================================
+
+
+# ============================================================
+# Hermes Squid Egress Allowlist
+# HTTPS CONNECT ONLY
+# ============================================================
+
+# Only HTTPS connections
+# acl proxy_connect method CONNECT
+# acl allowed_tls_ports port 443
+
+# Approved destinations
+# acl allowed_hosts dstdomain bbc.co.uk
+
+# Enforce HTTPS CONNECT
+# http_access deny !proxy_connect
+# http_access deny proxy_connect !allowed_tls_ports
+
+# Allow approved destinations
+# http_access allow proxy_connect allowed_hosts
+
+# Everything else denied
+# http_access deny all
