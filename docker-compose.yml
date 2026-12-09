@@ -17,12 +17,11 @@ services:
       - /mnt/ai_agent_storage/hermes:/opt/data
 
     ports:
+      - "9120:9120"
+      
       # Hermes Gateway API
       # - "8642:8642"
-
-      # Hermes Webapp
-      - "9120:9120"
-
+      
     networks:
       - hermes_internal
       - proxy_front
