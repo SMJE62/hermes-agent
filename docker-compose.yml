@@ -101,7 +101,7 @@ networks:
   egress:
     driver: bridge
     driver_opts:
-      com.docker.network.bridge.name: br-hermes-egress
+      com.docker.network.bridge.name: br-hermes-eg
 
 
 # ============================================================
