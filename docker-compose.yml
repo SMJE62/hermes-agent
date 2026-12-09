@@ -75,7 +75,7 @@ services:
       # Host-managed allowlist, mounted read-only
       # mkdir -p squid_config
       # sudo nano squid_config/squid-allowlist.conf
-      - ./squid_config/squid-allowlist.conf:/etc/squid/conf.d/allowlist.conf:ro
+      - ./squid_config/squid-allowlist.conf:/etc/squid_config/conf.d/allowlist.conf:ro
 
     # No published ports. Only Hermes can reach the proxy
     # through the dedicated proxy_front network.
@@ -86,20 +86,22 @@ services:
 
 networks:
 
-  # Hermes internal communication
   hermes_internal:
     driver: bridge
     internal: true
+    driver_opts:
+      com.docker.network.bridge.name: br-hermes-int
 
-  # Private connection between Hermes and Squid
   proxy_front:
     driver: bridge
     internal: true
+    driver_opts:
+      com.docker.network.bridge.name: br-hermes-proxy
 
-  # Internet-capable network
-  # Only Squid is attached to this network
   egress:
     driver: bridge
+    driver_opts:
+      com.docker.network.bridge.name: br-hermes-egress
 
 
 # ============================================================
