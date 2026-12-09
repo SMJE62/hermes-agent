@@ -63,7 +63,7 @@ services:
   # ============================================================
 
   egress-proxy:
-    image: ubuntu/squid:6.10-24.04_edge
+    image: ubuntu/squid:7.2-26.04_stable
     container_name: hermes-egress-proxy
     restart: unless-stopped
 
