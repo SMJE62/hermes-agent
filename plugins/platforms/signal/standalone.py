@@ -74,6 +74,7 @@ async def _send_signal(extra, chat_id, message, media_files=None):
 
         async def _rpc_send(text, *, id_prefix, timeout, attachments=None, styled=False):
             params = {"account": account, "message": text, **recipient}
+            params["notifySelf"] = True
             if styled and text and text_styles:
                 params["textStyle" if len(text_styles) == 1 else "textStyles"] = (
                     text_styles[0] if len(text_styles) == 1 else text_styles)
