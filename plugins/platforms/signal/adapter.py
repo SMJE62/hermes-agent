@@ -703,6 +703,7 @@ class SignalAdapter(BasePlatformAdapter):
 
     async def _rpc_send(self, params: dict[str, Any], fail_error: str) -> tuple[Any, Optional[SendResult]]:
         """Run a ``send`` RPC, validate and track it; ``(result, None)`` or ``(None, failed SendResult)``."""
+        params.setdefault("notifySelf", True)
         if (result := await self._rpc("send", params)) is None:
             return None, SendResult(success=False, error=fail_error)
         success, err_msg = self._validate_send_result(result)
